@@ -27,12 +27,12 @@ still require page scrolling. Search controls remain in Streamlit's sidebar.
 
 | File | Purpose |
 | --- | --- |
-| `provider_finder.py` | Main Streamlit application; use for new deployments |
+| `provider_finder.py` | Main Streamlit application and production entrypoint |
 | `provider_finder_core.py` | CSV loading, specialties, geocoding, distance and search |
 | `provider_finder_maps.py` | Leaflet/OpenStreetMap fallback while Google Maps is unconfigured |
 | `provider_finder_component/index.html` | Responsive result list and Google Maps component |
 | `provider_finder.csv` | Provider directory, with original columns and records preserved |
-| `TEST.py` | Compatibility launcher for the existing Streamlit deployment |
+| `TEST.py` | Legacy compatibility launcher for older deployments |
 | `provider_finder_setup.sh` | Optional local setup and launch script |
 | `.streamlit/secrets.toml.example` | Example configuration; contains no real credentials |
 | `tests/` | Search, startup, state and rendering safety regression tests |
@@ -118,39 +118,49 @@ Official documentation:
 - [Maps JavaScript API billing](https://developers.google.com/maps/documentation/javascript/usage-and-billing)
 - [Google Maps URLs](https://developers.google.com/maps/documentation/urls/get-started)
 
-## Safe repository and deployment rename
+## Production deployment
 
-The intended repository name is **Provider-Finder**. GitHub does not use spaces in
-repository names. The running app currently points at `KHCFirm/KHC`, branch `main`,
-entrypoint `TEST.py`. This update retains that entrypoint as a small launcher so
-regular code updates can deploy without changing those coordinates.
+The repository has been renamed from `KHCFirm/KHC` to **Provider-Finder**, and the
+Streamlit deployment uses the renamed repository and application entrypoint. The
+original public URL is retained so existing bookmarks continue to work.
 
-**Do not rename the deployed repository or remove `TEST.py` in isolation.**
+| Setting | Production value |
+| --- | --- |
+| Repository | [KHCFirm/Provider-Finder](https://github.com/KHCFirm/Provider-Finder) |
+| Branch | `main` |
+| Main file | `provider_finder.py` |
+| Python | `3.12` |
+| Public URL | [khcproviders.streamlit.app](https://khcproviders.streamlit.app/) |
+
+`TEST.py` remains as a small legacy compatibility launcher for older deployments.
+The production deployment starts `provider_finder.py` directly. The launcher can
+be removed after confirming that no other deployment still uses it.
+
+### Future repository or entrypoint changes
+
+**Do not change a deployed app's GitHub coordinates in isolation.**
 Streamlit Community Cloud identifies deployments by repository owner, repository
 name, branch and entrypoint. Its documented rename procedure is to delete the
 old deployment, rename the GitHub coordinates, then redeploy. An uncoordinated
 rename can remove administrative access to the existing app even though GitHub
 redirects repository links.
 
-Complete the rename while signed in to both GitHub and Streamlit:
+For any future rename, coordinate the following steps while signed in to both
+GitHub and Streamlit:
 
 1. Record the app's current secrets, Python version, access settings and custom
    URL. Store secrets securely outside the repository.
-2. Prepare the replacement coordinates: `KHCFirm/Provider-Finder`, branch `main`,
-   main file `provider_finder.py`.
+2. Prepare the replacement repository, branch and main file coordinates, and
+   confirm that the repository and Streamlit deployment can be managed.
 3. Follow Streamlit's documented delete/rename/redeploy sequence during a brief
-   maintenance window. Rename the GitHub repository to `Provider-Finder` between
-   removing the old deployment and creating the new deployment.
+   maintenance window. Make the GitHub coordinate changes between removing the
+   old deployment and creating the new deployment.
 4. Restore the original secrets and access settings in the new deployment.
    Reuse `khcproviders.streamlit.app` if retaining existing bookmarks. If changing
    the public URL, update the Google browser key's website restriction as well.
 5. Verify startup, address lookup, name/specialty filters, list paging, selection,
    map bounds, and Google Maps links before considering migration complete.
-6. Update any local Git remotes. The compatibility launcher can remain harmlessly
-   in place or be removed after all deployments use `provider_finder.py`.
-
-The code update itself does not rename the GitHub repository or delete/recreate
-the Streamlit deployment. Those operations require the coordinated migration.
+6. Update any local Git remotes and deployment documentation.
 
 [Streamlit's official rename instructions](https://docs.streamlit.io/deploy/streamlit-community-cloud/manage-your-app/rename-your-app)
 
