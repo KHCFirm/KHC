@@ -1,0 +1,375 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="strict-origin-when-cross-origin">
+  <title>Provider Finder results</title>
+  <style>
+    :root { color-scheme: light; --ink:#183047; --muted:#61758a; --accent:#087f8c; --line:#dce5ed; --soft:#f3f7fa; --height:580px; }
+    * { box-sizing:border-box; }
+    html, body { margin:0; padding:0; width:100%; height:var(--height); overflow:hidden; background:transparent; }
+    body, button, a { font-family:Inter, ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+    body { color:var(--ink); font-size:14px; -webkit-font-smoothing:antialiased; }
+    button, a { -webkit-tap-highlight-color:transparent; }
+    button { cursor:pointer; }
+    button:disabled { cursor:default; }
+    button:focus-visible, a:focus-visible { outline:3px solid #48a99a; outline-offset:3px; border-radius:5px; }
+    button, a { touch-action:manipulation; }
+    [hidden] { display:none !important; }
+    .workspace { display:grid; grid-template-columns:minmax(320px, .95fr) minmax(320px, 1.45fr); gap:16px; height:100%; min-height:0; padding:1px 1px 2px; }
+    .results-pane, .map-pane { min-width:0; min-height:0; border:1px solid var(--line); border-radius:15px; background:white; overflow:hidden; }
+    .results-pane { display:flex; flex-direction:column; }
+    .panel-heading { padding:16px 18px 12px; border-bottom:1px solid var(--line); }
+    .heading-line { display:flex; align-items:center; gap:8px; }
+    h2 { font-size:16px; line-height:21px; font-weight:650; letter-spacing:-.25px; margin:0; }
+    .count { font-size:11px; font-weight:650; padding:2px 7px; border-radius:20px; background:#e9f3ed; color:#256d56; }
+    .result-summary { margin:5px 0 0; line-height:18px; font-size:12px; color:var(--muted); min-height:18px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+    .cards { flex:1; min-height:0; display:grid; grid-template-rows:repeat(var(--rows, 4), minmax(0, 1fr)); padding:0 7px; }
+    .provider-card { display:flex; flex-direction:column; justify-content:center; gap:5px; padding:11px 11px 10px; border-bottom:1px solid #e8eeea; min-height:0; position:relative; border-radius:6px; }
+    .provider-card:last-child { border-bottom-color:transparent; }
+    .provider-card.is-selected { background:#f0f8f3; box-shadow:inset 3px 0 0 var(--accent); }
+    .card-main { display:flex; align-items:flex-start; gap:9px; min-width:0; }
+    .result-number { flex:0 0 24px; width:24px; height:24px; display:flex; align-items:center; justify-content:center; background:#eff4f0; color:#447161; border:1px solid #dce8df; border-radius:7px; font-size:11px; font-weight:700; margin-top:1px; }
+    .is-selected .result-number { color:white; background:var(--accent); border-color:var(--accent); }
+    .provider-name { border:0; background:none; padding:0; text-align:left; color:var(--ink); line-height:18px; font-size:13px; font-weight:650; min-width:0; flex:1; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
+    .provider-name:hover { color:var(--accent); }
+    .distance { font-size:11px; color:var(--accent); background:#edf6f1; padding:3px 6px; border-radius:5px; white-space:nowrap; margin-top:1px; font-weight:650; }
+    .provider-address { font-size:12px; color:#5c6f65; line-height:17px; margin:0 0 0 33px; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
+    .provider-specialty { font-size:10px; color:#75877c; line-height:15px; margin:0 0 0 33px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+    .card-actions { display:flex; gap:13px; align-items:center; padding-left:33px; min-height:17px; }
+    .card-actions a { font-size:11px; text-decoration:none; color:var(--accent); line-height:17px; font-weight:550; white-space:nowrap; }
+    .card-actions a:hover { text-decoration:underline; }
+    .card-actions .no-pin { color:#8b7964; font-size:10px; margin-left:auto; white-space:nowrap; }
+    .pager { padding:11px 15px; border-top:1px solid var(--line); display:flex; align-items:center; justify-content:space-between; flex-shrink:0; gap:8px; min-height:53px; }
+    .page-range { color:var(--muted); font-size:11px; }
+    .page-controls { display:flex; align-items:center; gap:7px; }
+    .page-controls button { width:29px; height:29px; display:grid; place-items:center; border:1px solid #dce5de; border-radius:7px; color:#426655; background:white; }
+    .page-controls button:hover:not(:disabled) { background:#ecf5ef; border-color:#acd1bc; }
+    .page-controls button:disabled { color:#c2cdc5; background:#f9fbf9; }
+    .page-indicator { font-variant-numeric:tabular-nums; color:var(--muted); font-size:11px; min-width:34px; text-align:center; }
+    .map-pane { display:flex; flex-direction:column; position:relative; background:#f1f5ef; }
+    .map-heading { min-height:49px; display:flex; align-items:center; gap:8px; justify-content:space-between; padding:10px 14px; border-bottom:1px solid var(--line); background:white; flex-shrink:0; }
+    .map-title { display:flex; align-items:center; gap:7px; font-size:13px; font-weight:600; }
+    .map-title svg { color:var(--accent); }
+    .map-source { color:var(--muted); font-size:10px; font-weight:400; margin-left:3px; }
+    .fit-button { border:1px solid #dce5de; color:#426655; font-size:11px; padding:6px 8px; border-radius:6px; background:white; display:flex; align-items:center; gap:5px; }
+    .fit-button:hover { background:#f0f6f1; }
+    .fit-button:disabled { opacity:.4; }
+    .map-content { flex:1; min-height:0; position:relative; }
+    #google-map, #fallback-map { width:100%; height:100%; border:0; display:block; }
+    #fallback-map { background:#edf2ed; }
+    .map-empty { position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; padding:28px; text-align:center; background:linear-gradient(145deg,#f3f7f2,#f9fbf8); }
+    .empty-icon { width:54px; height:54px; display:grid; place-items:center; border-radius:16px; background:#e6efe7; color:#6d8c76; margin:0 0 15px; }
+    .map-empty h3, .empty-results h3 { margin:0 0 8px; font-size:15px; font-weight:600; color:#425e4d; }
+    .map-empty p, .empty-results p { margin:0; color:#718477; font-size:12px; line-height:19px; max-width:260px; }
+    .empty-results { flex:1; min-height:0; display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; padding:22px; }
+    .empty-results .empty-icon { width:46px; height:46px; border-radius:14px; }
+    .map-footer { display:flex; justify-content:space-between; align-items:center; gap:8px; flex-shrink:0; min-height:34px; padding:8px 13px; background:white; color:var(--muted); font-size:10px; border-top:1px solid var(--line); }
+    .legend { display:flex; gap:12px; align-items:center; }
+    .legend-item { display:flex; align-items:center; gap:5px; white-space:nowrap; }
+    .legend-dot { width:7px; height:7px; border-radius:50%; background:#087f8c; }
+    .legend-dot.origin { background:#d17c45; }
+    .map-note { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; text-align:right; }
+    .map-notice { position:absolute; z-index:2; top:10px; left:10px; right:10px; background:#fffffff2; padding:9px 11px; border:1px solid #e3e9df; border-radius:8px; color:#5d6d60; font-size:11px; box-shadow:0 2px 7px #293e2710; pointer-events:none; }
+    .map-pin { width:29px; height:29px; border:2px solid white; background:#087f8c; box-shadow:0 2px 5px #17382f44; color:white; border-radius:50% 50% 50% 5px; transform:rotate(-45deg); display:flex; align-items:center; justify-content:center; transition:background .15s,box-shadow .15s; }
+    .map-pin span { transform:rotate(45deg); font-size:11px; font-weight:700; }
+    .map-pin.selected { background:#c76a35; box-shadow:0 0 0 4px #c76a352e,0 2px 6px #17382f44; }
+    .origin-pin { width:15px; height:15px; background:#d17c45; border:3px solid white; border-radius:50%; box-shadow:0 0 0 5px #d17c452b; }
+    .info-window { max-width:250px; font-family:Inter,ui-sans-serif,sans-serif; padding:1px 2px 3px; }
+    .info-window strong { display:block; color:#183047; font-size:13px; line-height:19px; }
+    .info-window p { font-size:12px; color:#65766f; line-height:18px; margin:6px 0 8px; }
+    .info-window a { color:#087f8c; text-decoration:none; font-weight:600; font-size:12px; }
+    .sr-only { position:absolute; width:1px; height:1px; padding:0; margin:-1px; overflow:hidden; clip:rect(0,0,0,0); white-space:nowrap; border:0; }
+    .compact .provider-card { gap:3px; padding-top:7px; padding-bottom:7px; }
+    .compact .provider-specialty { display:none; }
+    .compact .provider-address { -webkit-line-clamp:1; }
+    @media(max-width:760px) {
+      .workspace { grid-template-columns:minmax(260px,.95fr) minmax(230px,1.1fr); gap:10px; }
+      .panel-heading { padding:12px 13px 10px; }
+      .provider-card { padding-left:8px; padding-right:8px; }
+      .provider-name { font-size:12px; }
+      .map-source { display:none; }
+      .map-footer { padding:7px 10px; }
+      .map-note { display:none; }
+    }
+    @media(max-width:560px) {
+      .workspace { grid-template-columns:minmax(0,1fr); grid-template-rows:minmax(230px,1.1fr) minmax(200px,1fr); gap:10px; }
+      .panel-heading { padding:10px 13px 8px; }
+      .heading-line h2 { font-size:14px; }
+      .result-summary { font-size:11px; margin-top:2px; }
+      .provider-card { gap:3px; padding-top:7px; padding-bottom:7px; }
+      .provider-specialty { display:none; }
+      .provider-address { -webkit-line-clamp:1; }
+      .pager { min-height:43px; padding:6px 12px; }
+      .map-heading { min-height:41px; padding:7px 11px; }
+      .map-footer { min-height:28px; padding:6px 10px; }
+      .map-empty { padding:12px; }
+      .map-empty .empty-icon { width:34px; height:34px; margin-bottom:8px; border-radius:10px; }
+      .map-empty .empty-icon svg { width:20px; height:20px; }
+      .map-empty h3 { font-size:13px; margin-bottom:3px; }
+      .map-empty p { font-size:11px; line-height:16px; }
+    }
+    @media(prefers-reduced-motion:reduce) { * { transition:none !important; } }
+  </style>
+</head>
+<body>
+  <main class="workspace" id="workspace" aria-label="Provider search results and map">
+    <section class="results-pane" aria-label="Provider results">
+      <header class="panel-heading">
+        <div class="heading-line"><h2>Providers</h2><span class="count" id="result-count">0</span></div>
+        <p class="result-summary" id="result-summary">Search to find a provider</p>
+      </header>
+      <div class="cards" id="cards" role="list"></div>
+      <div class="empty-results" id="empty-results">
+        <div class="empty-icon" aria-hidden="true"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 4.5 4.5"/></svg></div>
+        <h3 id="empty-title">Find the right provider</h3>
+        <p id="empty-text">Search by location, provider name, or specialty to get started.</p>
+      </div>
+      <footer class="pager" id="pager" hidden>
+        <span class="page-range" id="page-range"></span>
+        <nav class="page-controls" aria-label="Provider result pages">
+          <button type="button" id="previous-page" aria-label="Previous providers"><svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7"><path d="m10 3-5 5 5 5"/></svg></button>
+          <span class="page-indicator" id="page-indicator"></span>
+          <button type="button" id="next-page" aria-label="Next providers"><svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7"><path d="m6 3 5 5-5 5"/></svg></button>
+        </nav>
+      </footer>
+    </section>
+    <section class="map-pane" aria-label="Provider map">
+      <header class="map-heading">
+        <div class="map-title"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M20 10c0 6-8 11-8 11S4 16 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.5"/></svg>Locations<span class="map-source" id="map-source"></span></div>
+        <button type="button" class="fit-button" id="fit-all" disabled><svg aria-hidden="true" width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M2 6V2h4m4 0h4v4m0 4v4h-4m-4 0H2v-4"/></svg>Fit all</button>
+      </header>
+      <div class="map-content" id="map-content">
+        <div id="google-map" hidden></div>
+        <iframe id="fallback-map" title="Map of matching providers" referrerpolicy="strict-origin-when-cross-origin" sandbox="allow-scripts allow-same-origin" hidden></iframe>
+        <div class="map-empty" id="map-empty">
+          <div class="empty-icon" aria-hidden="true"><svg width="27" height="27" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M20 10c0 6-8 11-8 11S4 16 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.5"/></svg></div>
+          <h3 id="map-empty-title">Your results, on the map</h3>
+          <p id="map-empty-text">Provider locations will appear here alongside your search results.</p>
+        </div>
+        <div class="map-notice" id="map-notice" role="status" hidden></div>
+      </div>
+      <footer class="map-footer">
+        <div class="legend"><span class="legend-item"><span class="legend-dot"></span>Providers</span><span class="legend-item" id="origin-legend" hidden><span class="legend-dot origin"></span>Search location</span></div>
+        <span class="map-note" id="map-note">Select a provider to see its location</span>
+      </footer>
+    </section>
+  </main>
+  <div id="announcement" class="sr-only" role="status" aria-live="polite"></div>
+  <script>
+    (() => {
+      "use strict";
+      const el = id => document.getElementById(id);
+      const state = { args:{}, results:[], origin:null, page:0, pageSize:4, selectedId:null, dataSignature:"", mapSignature:"", map:null, markers:[], originMarker:null, infoWindow:null, mode:"empty", mapsPromise:null, mapsKey:null, mapsFailed:false, renderId:0, lastHeight:0, lastFallback:"" };
+      function send(type, values = {}) { window.parent.postMessage({isStreamlitMessage:true, type, ...values}, "*"); }
+      function text(tag, className, value) { const node=document.createElement(tag); if(className) node.className=className; node.textContent=value; return node; }
+      function numeric(value) { if(value===null || value===undefined || (typeof value==="string" && !value.trim())) return null; const result=Number(value); return Number.isFinite(result) ? result : null; }
+      function coordinates(lat, lng) { lat=numeric(lat); lng=numeric(lng); return lat!==null && lng!==null && Math.abs(lat)<=90 && Math.abs(lng)<=180 && !(lat===0 && lng===0) ? {lat,lng} : null; }
+      function normalise(raw, index) {
+        return {id:String(raw.id ?? index), name:String(raw.Providers || "Unnamed provider"), address:String(raw.Address || ""), specialty:String(raw.Specialty || ""), groups:Array.isArray(raw.groups)?raw.groups.map(String):[], point:coordinates(raw.Latitude,raw.Longitude), distance:numeric(raw.DistanceMiles), number:index+1};
+      }
+      function mapUrl(provider, directions=false) {
+        const url=new URL(directions ? "https://www.google.com/maps/dir/" : "https://www.google.com/maps/search/");
+        url.searchParams.set("api","1");
+        const destination=provider.address || (provider.point ? `${provider.point.lat},${provider.point.lng}` : provider.name);
+        url.searchParams.set(directions ? "destination" : "query", directions ? destination : `${provider.name} ${destination}`.trim());
+        if(directions && state.origin) url.searchParams.set("origin",`${state.origin.lat},${state.origin.lng}`);
+        return url.toString();
+      }
+      function link(label, href) { const a=text("a","",label); a.href=href; a.target="_blank"; a.rel="noopener noreferrer"; return a; }
+      function emitSelection() { send("streamlit:setComponentValue",{value:{selected_id:state.selectedId,search_revision:state.args.search_revision??0}, dataType:"json"}); }
+      function renderCards(announce=false) {
+        const focusedProviderId=document.activeElement?.dataset?.providerId;
+        const count=state.results.length;
+        const pages=Math.max(1,Math.ceil(count/state.pageSize));
+        state.page=Math.min(Math.max(0,state.page),pages-1);
+        el("cards").hidden=!count; el("empty-results").hidden=!!count; el("pager").hidden=!count;
+        el("result-count").textContent=String(count);
+        el("result-summary").textContent=state.args.search_label || (count ? `${count} provider locations` : "Search to find a provider");
+        el("result-summary").title=el("result-summary").textContent;
+        el("empty-title").textContent=state.args.searched ? "No matching providers" : "Find the right provider";
+        el("empty-text").textContent=state.args.searched ? "Try another provider name or broaden your specialty filters." : "Search by location, provider name, or specialty to get started.";
+        el("cards").replaceChildren();
+        const first=state.page*state.pageSize;
+        const pageResults=state.results.slice(first,first+state.pageSize);
+        el("cards").style.setProperty("--rows",String(Math.max(pageResults.length,1)));
+        pageResults.forEach(provider => {
+          const card=document.createElement("article"); card.className="provider-card"+(provider.id===state.selectedId?" is-selected":""); card.setAttribute("role","listitem");
+          const main=text("div","card-main","");
+          main.append(text("span","result-number",String(provider.number)));
+          const name=text("button","provider-name",provider.name); name.type="button"; name.title=provider.name; name.dataset.providerId=provider.id;
+          name.setAttribute("aria-label",`${provider.number}. ${provider.name}. ${provider.point?"Show on map":"View provider"}`);
+          name.setAttribute("aria-pressed",String(provider.id===state.selectedId)); name.addEventListener("click",()=>selectProvider(provider.id,true)); main.append(name);
+          if(provider.distance!==null && provider.distance>=0) { const distance=text("span","distance",`${provider.distance.toFixed(1)} mi`); distance.title="Straight-line distance from the search location"; main.append(distance); }
+          card.append(main);
+          const address=text("p","provider-address",provider.address||"Address not listed"); address.title=address.textContent; card.append(address);
+          const specialty=text("p","provider-specialty",provider.groups.length?provider.groups.join(" · "):provider.specialty||"Specialty not listed"); specialty.title=provider.specialty||specialty.textContent; card.append(specialty);
+          const actions=text("div","card-actions","");
+          actions.append(link("Directions ↗",mapUrl(provider,true)),link("Google Maps ↗",mapUrl(provider)));
+          if(!provider.point) actions.append(text("span","no-pin","No map pin"));
+          card.append(actions); el("cards").append(card);
+        });
+        const end=Math.min(first+state.pageSize,count);
+        el("page-range").textContent=`${count?first+1:0}–${end} of ${count}`;
+        el("page-indicator").textContent=`${state.page+1} / ${pages}`;
+        el("previous-page").disabled=state.page===0;
+        el("next-page").disabled=state.page>=pages-1;
+        if(focusedProviderId!==undefined) {
+          const sameProviderButton=Array.from(el("cards").querySelectorAll("button[data-provider-id]")).find(button=>button.dataset.providerId===focusedProviderId);
+          sameProviderButton?.focus({preventScroll:true});
+        }
+        if(announce) el("announcement").textContent=`Showing providers ${first+1} through ${end} of ${count}.`;
+      }
+      function updateSelectionStyles() {
+        state.markers.forEach(item=> { item.pin.classList.toggle("selected",item.provider.id===state.selectedId); item.marker.zIndex=item.provider.id===state.selectedId?1000:1; });
+      }
+      function selectProvider(id, focusMap) {
+        state.selectedId=id;
+        const index=state.results.findIndex(provider=>provider.id===id);
+        if(index<0) return;
+        state.page=Math.floor(index/state.pageSize); renderCards(); updateSelectionStyles();
+        const provider=state.results[index];
+        if(state.mode==="google" && provider.point && focusMap) {
+          const marker=state.markers.find(item=>item.provider.id===id)?.marker;
+          if(marker) {
+            state.map.panTo(provider.point); if(state.map.getZoom()<11) state.map.setZoom(12);
+            const content=text("div","info-window",""); content.append(text("strong","",provider.name),text("p","",provider.address||"Address not listed"),link("Get directions in Google Maps ↗",mapUrl(provider,true)));
+            state.infoWindow.setContent(content); state.infoWindow.open({map:state.map,anchor:marker,shouldFocus:false});
+          }
+        } else if(state.mode==="fallback") emitSelection();
+        el("announcement").textContent=`Selected ${provider.name}${provider.point?"":". This provider has no map coordinates"}.`;
+      }
+      function resize() {
+        let height=580;
+        try {
+          if(window.frameElement && window.parent!==window) {
+            const top=window.frameElement.getBoundingClientRect().top;
+            height=Math.floor(window.parent.innerHeight-top-48);
+          } else height=window.innerHeight;
+        } catch (_) { height=state.args.height || 580; }
+        // Tiny windows retain an accessible minimum; normal laptop screens fit without page scrolling.
+        height=Math.max(window.innerWidth<=560?460:300,Math.min(height,1200));
+        document.documentElement.style.setProperty("--height",`${height}px`);
+        if(height!==state.lastHeight) { state.lastHeight=height; send("streamlit:setFrameHeight",{height}); }
+        requestAnimationFrame(()=> {
+          const listHeight=el("cards").getBoundingClientRect().height;
+          const compact=window.innerWidth<=560 || listHeight<225;
+          el("workspace").classList.toggle("compact",compact);
+          const nextSize=Math.max(1,Math.min(6,Math.floor(listHeight/(compact?92:126))));
+          if(nextSize!==state.pageSize) { const first=state.page*state.pageSize; state.pageSize=nextSize; state.page=Math.floor(first/nextSize); renderCards(); }
+        });
+      }
+      function showEmpty(title, description) {
+        state.mode="empty"; el("google-map").hidden=true; el("fallback-map").hidden=true; el("map-empty").hidden=false;
+        el("map-empty-title").textContent=title; el("map-empty-text").textContent=description; el("map-source").textContent=""; el("fit-all").disabled=true; el("map-notice").hidden=true;
+      }
+      function showFallback(error=false) {
+        const fallback=String(state.args.fallback_map_html||"");
+        if(fallback) {
+          state.mode="fallback"; el("google-map").hidden=true; el("map-empty").hidden=true; el("fallback-map").hidden=false;
+          if(fallback!==state.lastFallback) { el("fallback-map").srcdoc=fallback; state.lastFallback=fallback; }
+          el("map-source").textContent="Standard map"; el("fit-all").disabled=!state.results.some(provider=>provider.point);
+          el("map-note").textContent="Google Maps links available for every provider";
+          el("map-notice").hidden=!error;
+          if(error) el("map-notice").textContent="Google Maps is unavailable. Showing the standard map.";
+        } else {
+          showEmpty("Map unavailable", "You can still open any provider in Google Maps or get directions from the results.");
+          el("map-note").textContent="Google Maps setup pending";
+        }
+      }
+      function loadGoogle(key) {
+        if(state.mapsPromise) return state.mapsPromise;
+        state.mapsKey=key;
+        state.mapsPromise=new Promise((resolve,reject)=> {
+          let finished=false;
+          const finish=(error)=> { if(finished) return; finished=true; clearTimeout(timer); error?reject(error):resolve(); };
+          const timer=setTimeout(()=>finish(new Error("Google Maps took too long to load")),15000);
+          window.providerFinderGoogleReady=()=>finish();
+          window.gm_authFailure=()=> { state.mapsFailed=true; finish(new Error("Google Maps authentication failed")); showFallback(true); };
+          const script=document.createElement("script");
+          const url=new URL("https://maps.googleapis.com/maps/api/js");
+          url.searchParams.set("key",key); url.searchParams.set("libraries","marker"); url.searchParams.set("v","quarterly"); url.searchParams.set("loading","async"); url.searchParams.set("callback","providerFinderGoogleReady"); url.searchParams.set("auth_referrer_policy","origin");
+          script.src=url.toString(); script.async=true; script.referrerPolicy="strict-origin-when-cross-origin"; script.onerror=()=>finish(new Error("Google Maps could not load"));
+          document.head.append(script);
+        });
+        return state.mapsPromise;
+      }
+      function fitGoogle() {
+        if(!state.map) return;
+        const points=state.results.filter(provider=>provider.point).map(provider=>provider.point);
+        if(state.origin) points.push(state.origin);
+        if(!points.length) return;
+        if(points.length===1) { state.map.setCenter(points[0]); state.map.setZoom(12); return; }
+        const bounds=new google.maps.LatLngBounds(); points.forEach(point=>bounds.extend(point));
+        state.map.fitBounds(bounds,44);
+        google.maps.event.addListenerOnce(state.map,"idle",()=> { if(state.map.getZoom()>14) state.map.setZoom(14); });
+      }
+      function updateGoogleMarkers() {
+        state.markers.forEach(item=>item.marker.map=null); state.markers=[];
+        if(state.originMarker) { state.originMarker.map=null; state.originMarker=null; }
+        state.infoWindow.close();
+        const Marker=google.maps.marker.AdvancedMarkerElement;
+        state.results.forEach(provider=> {
+          if(!provider.point) return;
+          const pin=text("div","map-pin",""); pin.append(text("span","",String(provider.number)));
+          const marker=new Marker({map:state.map,position:provider.point,title:`${provider.number}. ${provider.name}`,content:pin,zIndex:1});
+          marker.addListener("click",()=>selectProvider(provider.id,true));
+          state.markers.push({marker,pin,provider});
+        });
+        if(state.origin) state.originMarker=new Marker({map:state.map,position:state.origin,title:"Search location",content:text("div","origin-pin",""),zIndex:2000});
+        updateSelectionStyles(); fitGoogle();
+      }
+      async function renderMap(renderId, changed) {
+        el("origin-legend").hidden=!state.origin;
+        if(!state.args.searched && !state.results.length) { showEmpty("Your results, on the map","Provider locations will appear here alongside your search results."); return; }
+        if(!state.results.length) { showEmpty("No providers to map","Broaden your search to see provider locations here."); return; }
+        const validCount=state.results.filter(provider=>provider.point).length;
+        if(!validCount && !state.origin) { showEmpty("No coordinates available","These providers are still listed. Use their Google Maps links to look up an address."); return; }
+        const key=String(state.args.maps_api_key||"").trim();
+        if(!key || state.mapsFailed) { showFallback(state.mapsFailed); return; }
+        if(!state.map) { showEmpty("Loading Google Maps","Your provider locations will appear in a moment."); }
+        try {
+          await loadGoogle(key);
+          if(renderId!==state.renderId || state.mapsFailed) return;
+          el("map-empty").hidden=true; el("fallback-map").hidden=true; el("google-map").hidden=false;
+          if(!state.map) {
+            state.map=new google.maps.Map(el("google-map"),{center:state.origin||{lat:40.1,lng:-74.7},zoom:8,mapId:state.args.maps_map_id||"DEMO_MAP_ID",mapTypeControl:false,streetViewControl:false,fullscreenControl:true,gestureHandling:"cooperative",clickableIcons:false});
+            state.infoWindow=new google.maps.InfoWindow();
+          }
+          state.mode="google"; el("map-source").textContent="Google Maps"; el("fit-all").disabled=!validCount;
+          el("map-note").textContent=`${validCount} mapped location${validCount===1?"":"s"}`;
+          el("map-notice").hidden=validCount===state.results.length;
+          if(validCount!==state.results.length) el("map-notice").textContent=`${state.results.length-validCount} provider location${state.results.length-validCount===1?" has":"s have"} no coordinates and cannot be pinned.`;
+          if(changed || state.mapSignature!==state.dataSignature) { updateGoogleMarkers(); state.mapSignature=state.dataSignature; }
+          else updateSelectionStyles();
+        } catch (_) { if(renderId===state.renderId) { state.mapsFailed=true; showFallback(true); } }
+      }
+      function render(args) {
+        state.args=args;
+        const results=(Array.isArray(args.results)?args.results:[]).map(normalise);
+        const origin=args.origin?coordinates(args.origin.lat,args.origin.lng):null;
+        const signature=JSON.stringify([results,origin,args.search_revision??0]);
+        const changed=signature!==state.dataSignature;
+        state.results=results; state.origin=origin; state.dataSignature=signature;
+        if(changed) { state.page=0; state.selectedId=null; }
+        if(Object.prototype.hasOwnProperty.call(args,"selected_id") && state.mode!=="google") state.selectedId=args.selected_id===null?null:String(args.selected_id);
+        if(state.selectedId && !results.some(provider=>provider.id===state.selectedId)) state.selectedId=null;
+        renderCards(); resize(); renderMap(++state.renderId,changed);
+      }
+      el("previous-page").addEventListener("click",()=> { state.page--; renderCards(true); });
+      el("next-page").addEventListener("click",()=> { state.page++; renderCards(true); });
+      el("fit-all").addEventListener("click",()=> {
+        state.selectedId=null; renderCards(); updateSelectionStyles();
+        if(state.mode==="google") { state.infoWindow.close(); fitGoogle(); }
+        else if(state.mode==="fallback") emitSelection();
+      });
+      window.addEventListener("message",event=> { if(event.source===window.parent && event.data?.type==="streamlit:render") render(event.data.args||{}); });
+      window.addEventListener("resize",resize);
+      try { window.parent.addEventListener("resize",resize); } catch (_) { /* Fixed-height fallback for cross-origin hosts. */ }
+      const observer=new ResizeObserver(resize); observer.observe(el("workspace"));
+      send("streamlit:componentReady",{apiVersion:1}); resize();
+    })();
+  </script>
+</body>
+</html>
