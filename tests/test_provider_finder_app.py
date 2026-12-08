@@ -172,15 +172,35 @@ class ProviderFinderAppTests(unittest.TestCase):
 
 class MapSafetyTests(unittest.TestCase):
     def test_provider_text_cannot_break_out_of_map_html_or_execute_markup(self):
-        attack = '</script><script>window.providerInjected=true</script><img src=x onerror="alert(1)">'
+        attack = '</script><script>window.providerInjected=true</script><img src=x onerror="alert(1)">&\u2028\u2029'
         page = standard_map_html([{
             "id": "test-provider", "Providers": attack, "Address": attack,
             "Latitude": 40, "Longitude": -74, "DistanceMiles": 1.5,
         }])
         self.assertNotIn(attack, page)
         self.assertNotIn("<script>window.providerInjected", page)
-        self.assertIn("&lt;/script&gt;", page)
-        self.assertIn("&lt;img", page)
+        self.assertIn("\\u003c/script\\u003e", page)
+        self.assertIn("\\u0026", page)
+        payload = page.split('<script type="application/json" id="provider-map-data">', 1)[1].split("</script>", 1)[0]
+        self.assertEqual(json.loads(payload)["points"][0]["name"], attack)
+        self.assertEqual(json.loads(payload)["points"][0]["address"], attack)
+        self.assertIn("textContent=value", page)
+
+    def test_raster_map_keeps_all_valid_pins_and_selected_focus(self):
+        rows = [
+            {"id": "a", "Providers": "Near", "Address": "First", "Latitude": 40, "Longitude": -74},
+            {"id": "b", "Providers": "Far", "Address": "Second", "Latitude": 41, "Longitude": -73},
+            {"id": "c", "Providers": "Missing", "Address": "Third", "Latitude": None, "Longitude": None},
+        ]
+        page = standard_map_html(rows, {"lat": 39, "lng": -75}, "b")
+        payload = page.split('<script type="application/json" id="provider-map-data">', 1)[1].split("</script>", 1)[0]
+        data = json.loads(payload)
+        self.assertEqual([point["number"] for point in data["points"]], [1, 2])
+        self.assertEqual([point["selected"] for point in data["points"]], [False, True])
+        self.assertEqual(data["origin"], {"lat": 39.0, "lng": -75.0})
+        self.assertIn("https://tile.openstreetmap.org/{z}/{x}/{y}.png", page)
+        self.assertNotIn("WebGL", page)
+        self.assertEqual(standard_map_html([]), "")
 
 
 if __name__ == "__main__":

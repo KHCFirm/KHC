@@ -142,7 +142,7 @@
       </header>
       <div class="map-content" id="map-content">
         <div id="google-map" hidden></div>
-        <iframe id="fallback-map" title="Map of matching providers" referrerpolicy="strict-origin-when-cross-origin" sandbox="allow-scripts allow-same-origin" hidden></iframe>
+        <iframe id="fallback-map" title="Map of matching providers" referrerpolicy="strict-origin-when-cross-origin" sandbox="allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox" hidden></iframe>
         <div class="map-empty" id="map-empty">
           <div class="empty-icon" aria-hidden="true"><svg width="27" height="27" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M20 10c0 6-8 11-8 11S4 16 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.5"/></svg></div>
           <h3 id="map-empty-title">Your results, on the map</h3>
@@ -362,7 +362,10 @@
       el("fit-all").addEventListener("click",()=> {
         state.selectedId=null; renderCards(); updateSelectionStyles();
         if(state.mode==="google") { state.infoWindow.close(); fitGoogle(); }
-        else if(state.mode==="fallback") emitSelection();
+        else if(state.mode==="fallback") {
+          el("fallback-map").contentWindow?.postMessage({type:"provider-finder:fit-all"},"*");
+          emitSelection();
+        }
       });
       window.addEventListener("message",event=> { if(event.source===window.parent && event.data?.type==="streamlit:render") render(event.data.args||{}); });
       window.addEventListener("resize",resize);

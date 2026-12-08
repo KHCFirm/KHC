@@ -29,7 +29,7 @@ still require page scrolling. Search controls remain in Streamlit's sidebar.
 | --- | --- |
 | `provider_finder.py` | Main Streamlit application; use for new deployments |
 | `provider_finder_core.py` | CSV loading, specialties, geocoding, distance and search |
-| `provider_finder_maps.py` | Standard map fallback while Google Maps is unconfigured |
+| `provider_finder_maps.py` | Leaflet/OpenStreetMap fallback while Google Maps is unconfigured |
 | `provider_finder_component/index.html` | Responsive result list and Google Maps component |
 | `provider_finder.csv` | Provider directory, with original columns and records preserved |
 | `TEST.py` | Compatibility launcher for the existing Streamlit deployment |
@@ -100,6 +100,12 @@ protect its use. Do not reuse the unrestricted server-side geocoding key. A Goog
 map ID is optional here because the component uses `DEMO_MAP_ID` when one is not
 configured. If Google cannot load or rejects a key, the app keeps the provider list
 and falls back to the standard map, with a short status message.
+
+The standard map uses Leaflet 1.9.4 and OpenStreetMap raster tiles so it also works
+without WebGL or hardware graphics acceleration. It retains visible attribution
+and normal browser caching, and loads only the map tiles being viewed. See the
+[OpenStreetMap tile policy](https://operations.osmfoundation.org/policies/tiles/)
+before expanding this app to substantial traffic.
 
 Google map loads can incur usage charges; geocoding has separate usage/billing.
 The application does not enable billing or provision Google Cloud resources.
